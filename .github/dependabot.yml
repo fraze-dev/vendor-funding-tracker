@@ -20,6 +20,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.*"
         update-types: ["version-update:semver-major"]
+      # Application Insights 3.x drops ITelemetryInitializer, which the Functions worker's App Insights
+      # package (built on 2.x) still loads: the worker crashes at startup. Wait for a 3.x-ready worker package.
+      - dependency-name: "Microsoft.ApplicationInsights*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
