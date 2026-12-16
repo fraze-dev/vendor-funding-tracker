@@ -124,6 +124,9 @@ jobs:
       - name: Apply database migrations
         env:
           # Signs in as the deploy identity via the Azure CLI session from azure/login.
+          # Hosted runners are Azure VMs whose metadata endpoint sometimes answers with 401; Default auth then
+          # stops at managed identity and never reaches the CLI, so name the CLI credential explicitly.
+          AZURE_TOKEN_CREDENTIALS: AzureCliCredential
           ConnectionStrings__VendorFunding: >-
             Server=tcp:${{ steps.infra.outputs.sqlServerFqdn }},1433;Database=${{ steps.infra.outputs.databaseName }};Authentication=Active Directory Default;Encrypt=True;Connect Timeout=120
         run: |
@@ -134,6 +137,8 @@ jobs:
           ./efbundle
 
       - name: Grant the API and Functions access to the database
+        env:
+          AZURE_TOKEN_CREDENTIALS: AzureCliCredential   # see "Apply database migrations"
         run: |
           server="${{ steps.infra.outputs.sqlServerFqdn }}"
           db="${{ steps.infra.outputs.databaseName }}"
