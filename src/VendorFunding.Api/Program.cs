@@ -70,7 +70,11 @@ app.UseCors();
 
 // API docs stay on in every environment because this is a portfolio demo.
 app.MapOpenApi();
-app.MapScalarApiReference(options => options.WithTitle("Vendor Funding Tracker API"));
+// Scalar 3 adds a developer toolbar (with a hosting promo) and an AI chat that needs a paid key in production.
+app.MapScalarApiReference(options => options
+    .WithTitle("Vendor Funding Tracker API")
+    .HideDeveloperTools()
+    .DisableAgent());
 app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
 
 // /alive only proves the process is up; Azure uses it to restart a hung container.
