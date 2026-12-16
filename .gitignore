@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Azure Functions local settings
 local.settings.json
+
+# Local session handoff notes (not published)
+NEXT_SESSION.md

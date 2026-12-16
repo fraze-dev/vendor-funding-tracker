@@ -7,6 +7,9 @@ updates:
     groups:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
+      # The Testcontainers modules share one core library, so updating one alone breaks the others at runtime.
+      testcontainers:
+        patterns: ["Testcontainers*"]
     ignore:
       # Stay on the .NET 10 (LTS) line; moving to a new .NET major version is a deliberate upgrade, not a bot PR.
       - dependency-name: "Microsoft.AspNetCore.*"
