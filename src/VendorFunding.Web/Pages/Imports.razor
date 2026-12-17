@@ -71,37 +71,77 @@
 
 <section class="card">
     <h2>Recent files</h2>
-    @if (_imports is null)
+    @if (_imports is null || _attention is null)
     {
         <LoadingState @key="_attempt" Error="@_error" OnRetry="LoadAsync" />
     }
-    else if (_imports.Count == 0)
-    {
-        <p class="muted">No files yet.</p>
-    }
     else
     {
-        <div class="table-scroll"><table class="table">
-            <thead><tr><th>File</th><th>Received</th><th>Status</th><th class="num">Loaded</th><th class="num">Rejected</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var i in _imports)
-                {
-                    <tr>
-                        <td>@i.FileName</td>
-                        <td>@Format.DateTime(i.ReceivedAt)</td>
-                        <td><StatusBadge Tone="@StatusBadge.ToneFor(i.Status)" Text="@StatusBadge.TextFor(i.Status)" /></td>
-                        <td class="num">@i.LoadedRows.ToString("N0")</td>
-                        <td class="num">@i.RejectedRows.ToString("N0")</td>
-                        <td>@if (i.HasRejects) { <a href="@Api.RejectsUrl(i.Id)">Rejects</a> }</td>
-                    </tr>
-                }
-            </tbody>
-        </table></div>
+        <div class="period-picker" role="group" aria-label="Which files">
+            <button class="chip @(_showAttention ? "" : "chip-selected")" aria-pressed="@(!_showAttention)" @onclick="() => _showAttention = false">
+                All files
+            </button>
+            <button class="chip @(_showAttention ? "chip-selected" : "")" aria-pressed="@_showAttention" @onclick="() => _showAttention = true">
+                Needs attention <span class="chip-status">@(_attention.Count == 50 ? "50+" : _attention.Count.ToString())</span>
+            </button>
+        </div>
+
+        @if (!_showAttention)
+        {
+            if (_imports.Count == 0)
+            {
+                <p class="muted">No files yet.</p>
+            }
+            else
+            {
+                <div class="table-scroll"><table class="table">
+                    <thead><tr><th>File</th><th>Received</th><th>Status</th><th class="num">Loaded</th><th class="num">Rejected</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var i in _imports)
+                        {
+                            <tr>
+                                <td>@i.FileName</td>
+                                <td>@Format.DateTime(i.ReceivedAt)</td>
+                                <td><StatusBadge Tone="@StatusBadge.ToneFor(i.Status)" Text="@StatusBadge.TextFor(i.Status)" /></td>
+                                <td class="num">@i.LoadedRows.ToString("N0")</td>
+                                <td class="num">@i.RejectedRows.ToString("N0")</td>
+                                <td>@if (i.HasRejects) { <a href="@Api.RejectsUrl(i.Id)">Rejects</a> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+        }
+        else if (_attention.Count == 0)
+        {
+            <p class="muted">Nothing needs attention: every file loaded cleanly.</p>
+        }
+        else
+        {
+            <p class="muted">Files that rejected rows, couldn't be read, or repeated an earlier file.</p>
+            <div class="table-scroll"><table class="table">
+                <thead><tr><th>File</th><th>Received</th><th>Status</th><th>What happened</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var i in _attention)
+                    {
+                        <tr>
+                            <td class="nowrap">@i.FileName</td>
+                            <td class="nowrap">@Format.DateTime(i.ReceivedAt)</td>
+                            <td><StatusBadge Tone="@StatusBadge.ToneFor(i.Status)" Text="@StatusBadge.TextFor(i.Status)" /></td>
+                            <td>@ImportIssue.Describe(i)</td>
+                            <td>@if (i.HasRejects) { <a href="@Api.RejectsUrl(i.Id)">Rejects</a> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
     }
 </section>
 
 @code {
     private List<SalesImportResponse>? _imports;
+    private List<SalesImportResponse>? _attention;
+    private bool _showAttention;
     private SalesImportResponse? _current;
     private string? _error;
     private string? _uploadError;
@@ -123,11 +163,13 @@
 
     private async Task LoadAsync()
     {
-        (_imports, _error) = (null, null);
+        (_imports, _attention, _error) = (null, null, null);
         _attempt++;
         try
         {
-            _imports = await Api.GetImportsAsync(_disposed.Token);
+            var all = Api.GetImportsAsync(needsAttention: false, _disposed.Token);
+            var attention = Api.GetImportsAsync(needsAttention: true, _disposed.Token);
+            (_imports, _attention) = (await all, await attention);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

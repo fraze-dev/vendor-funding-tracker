@@ -32,7 +32,8 @@ public sealed class FundingApi(HttpClient http)
     public Task<List<PeriodResponse>> GetPeriodsAsync(CancellationToken ct = default) => GetAsync<List<PeriodResponse>>("api/periods", ct);
     public Task<TrialBalanceResponse> GetTrialBalanceAsync(string period, CancellationToken ct = default) => GetAsync<TrialBalanceResponse>($"api/trial-balance?period={period}", ct);
     public Task<List<JournalEntryResponse>> GetJournalEntriesAsync(string period, CancellationToken ct = default) => GetAsync<List<JournalEntryResponse>>($"api/journal-entries?period={period}", ct);
-    public Task<List<SalesImportResponse>> GetImportsAsync(CancellationToken ct = default) => GetAsync<List<SalesImportResponse>>("api/sales/imports", ct);
+    public Task<List<SalesImportResponse>> GetImportsAsync(bool needsAttention = false, CancellationToken ct = default) =>
+        GetAsync<List<SalesImportResponse>>(needsAttention ? "api/sales/imports?needsAttention=true" : "api/sales/imports", ct);
     public Task<SalesImportResponse> GetImportAsync(Guid id, CancellationToken ct = default) => GetAsync<SalesImportResponse>($"api/sales/imports/{id}", ct);
 
     /// <summary>A plain link works for the download: it's a navigation, not a script request, so it needs no CORS.</summary>
