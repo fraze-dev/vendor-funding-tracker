@@ -29,7 +29,10 @@ public static class SalesEndpoints
                 "import to follow its progress. Sending the same file twice loads it only once.")
             .DisableAntiforgery(); // An API called by systems, not a browser form, so there's no antiforgery token.
 
-        sales.MapGet("/imports", GetImports).WithSummary("List recent sales file imports");
+        sales.MapGet("/imports", GetImports)
+            .WithSummary("List recent sales file imports")
+            .WithDescription("Newest first, up to 50. With `needsAttention=true`, only imports that rejected rows, " +
+                             "failed, or were duplicates of an earlier file.");
         sales.MapGet("/imports/{importId:guid}", GetImport).WithName(nameof(GetImport)).WithSummary("Get a sales file import");
         sales.MapGet("/imports/{importId:guid}/rejects", GetRejects).WithSummary("Download the rejected rows of an import (CSV)");
 
@@ -113,9 +116,16 @@ public static class SalesEndpoints
         return TypedResults.AcceptedAtRoute(SalesImportResponse.From(import), nameof(GetImport), new { importId });
     }
 
-    private static async Task<Ok<List<SalesImportResponse>>> GetImports(VendorFundingDbContext db, CancellationToken ct)
+    private static async Task<Ok<List<SalesImportResponse>>> GetImports(bool? needsAttention, VendorFundingDbContext db, CancellationToken ct)
     {
-        var imports = await db.SalesImports.AsNoTracking().OrderByDescending(i => i.ReceivedAt).Take(50).ToListAsync(ct);
+        var query = db.SalesImports.AsNoTracking();
+        if (needsAttention == true)
+        {
+            // Filtered in SQL, so older problems still show up after many clean files.
+            query = query.Where(i => SalesImportStatuses.NeedingAttention.Contains(i.Status));
+        }
+
+        var imports = await query.OrderByDescending(i => i.ReceivedAt).Take(50).ToListAsync(ct);
         return TypedResults.Ok(imports.Select(SalesImportResponse.From).ToList());
     }
 

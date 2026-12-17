@@ -68,7 +68,7 @@ Dr  1010  Cash                             6,000.00
 - **Dashboard:** open receivable, earned, collected and amounts over 60 days; earned vs. collected by month; aging by vendor; recent sales files.
 - **Vendor:** receivable and aging, deals, payment history, and a form to record a payment.
 - **Ledger:** periods, trial balance and journal entries.
-- **Sales files:** upload a CSV and watch it move through the ingestion pipeline.
+- **Sales files:** upload a CSV and watch it move through the ingestion pipeline; a **Needs attention** view lists files that rejected rows, failed or were duplicates, with the rejected rows to download.
 
 It shares request and response types with the API through `VendorFunding.Contracts`, so a contract change that breaks the UI breaks the build. The charts are plain SVG with no chart library: colors were checked with a color-vision-deficiency validator, they're drawn at the real pixel width (measured with a `ResizeObserver`), and every chart has hover tooltips and a table view. Components are tested with bUnit.
 
@@ -96,6 +96,7 @@ S0001,100245,2026-11-14,42,209.58
 | Endpoint | What it does |
 |---|---|
 | `POST /api/sales/files` | Upload a CSV (multipart form field `file`). Returns `202 Accepted` with the import to follow |
+| `GET /api/sales/imports` | Recent imports, newest first; `?needsAttention=true` for only those with rejected rows, failures or duplicates |
 | `GET /api/sales/imports/{id}` | Import status: `Received` → `Loading` → `Completed` / `CompletedWithErrors` / `Duplicate` / `Failed` |
 | `GET /api/sales/imports/{id}/rejects` | Download the rejected rows with the reason for each |
 

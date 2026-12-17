@@ -146,6 +146,31 @@ public class SalesImportTests(ApiWithStorageFactory factory) : IClassFixture<Api
         Assert.Contains(Header, failed.Error);
     }
 
+    [Fact]
+    public async Task Needs_attention_lists_only_imports_with_problems()
+    {
+        var sku = "ATT-" + Guid.NewGuid().ToString("N")[..8];
+        var (_, rejected) = await UploadAsync("attention-rejects.csv", $"{Header}\nS0001,{sku},2026-11-13,1,4.99\nS0001,{sku},11/13/2026,1,4.99\n");
+        var (_, failed) = await UploadAsync("attention-no-header.csv", $"S0001,{sku},2026-11-13,1,4.99\n");
+        var (_, clean) = await UploadAsync("attention-clean.csv", $"{Header}\nS0002,{sku},2026-11-13,2,9.98\n");
+        foreach (var id in new[] { rejected.Id, failed.Id, clean.Id })
+        {
+            foreach (var batch in await ProcessAsync(id))
+            {
+                await LoadAsync(batch);
+            }
+        }
+
+        var attention = (await _client.GetFromJsonAsync<List<SalesImportResponse>>("/api/sales/imports?needsAttention=true", Json))!;
+        var all = (await _client.GetFromJsonAsync<List<SalesImportResponse>>("/api/sales/imports", Json))!;
+
+        Assert.Contains(attention, i => i.Id == rejected.Id && i.Status == SalesImportStatus.CompletedWithErrors);
+        Assert.Contains(attention, i => i.Id == failed.Id && i.Status == SalesImportStatus.Failed);
+        Assert.DoesNotContain(attention, i => i.Id == clean.Id);
+        Assert.All(attention, i => Assert.True(i.Status.NeedsAttention(), $"{i.FileName} is {i.Status}"));
+        Assert.Contains(all, i => i.Id == clean.Id);
+    }
+
     [Theory]
     [InlineData("sales.txt", "S0001,X")]
     [InlineData("empty.csv", "")]

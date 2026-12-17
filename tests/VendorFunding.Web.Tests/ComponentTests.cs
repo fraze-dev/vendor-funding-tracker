@@ -1,5 +1,6 @@
 using Bunit;
 using VendorFunding.Contracts;
+using VendorFunding.Domain;
 using VendorFunding.Web;
 using VendorFunding.Web.Components;
 
@@ -108,6 +109,35 @@ public class LoadingStateTests : BunitContext
         cut.Find("button").Click();
         Assert.True(retried);
     }
+}
+
+public class ImportIssueTests
+{
+    private static SalesImportResponse Import(SalesImportStatus status, int total = 6, int rejected = 0, string? error = null) =>
+        new(Guid.NewGuid(), "store-0003-2026-11-07.csv", status, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+            total, total - rejected, rejected, rejected > 0, error);
+
+    [Fact]
+    public void Rejected_rows_are_counted() =>
+        Assert.Equal("1 of 6 rows rejected; the rest loaded.", ImportIssue.Describe(Import(SalesImportStatus.CompletedWithErrors, rejected: 1)));
+
+    [Fact]
+    public void Failed_files_show_the_reason() =>
+        Assert.Equal("The first line must be the header.",
+            ImportIssue.Describe(Import(SalesImportStatus.Failed, total: 0, error: "The first line must be the header.")));
+
+    [Fact]
+    public void Duplicates_hide_the_internal_import_id() =>
+        Assert.DoesNotContain("import", ImportIssue.Describe(Import(SalesImportStatus.Duplicate, error: $"Same content as import {Guid.NewGuid()}")));
+
+    [Theory]
+    [InlineData(SalesImportStatus.CompletedWithErrors, true)]
+    [InlineData(SalesImportStatus.Failed, true)]
+    [InlineData(SalesImportStatus.Duplicate, true)]
+    [InlineData(SalesImportStatus.Completed, false)]
+    [InlineData(SalesImportStatus.Loading, false)]
+    public void Only_problem_statuses_need_attention(SalesImportStatus status, bool expected) =>
+        Assert.Equal(expected, status.NeedsAttention());
 }
 
 public class FormatTests

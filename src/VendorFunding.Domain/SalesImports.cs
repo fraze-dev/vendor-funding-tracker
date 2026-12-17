@@ -23,6 +23,18 @@ public enum SalesImportStatus
     Failed,
 }
 
+public static class SalesImportStatuses
+{
+    /// <summary>
+    /// Finished imports someone should look at: rows were rejected, the file couldn't be read, or a store sent
+    /// the same file again (usually a sign its upload job retried or someone resent it by hand).
+    /// </summary>
+    public static readonly IReadOnlyList<SalesImportStatus> NeedingAttention =
+        [SalesImportStatus.CompletedWithErrors, SalesImportStatus.Failed, SalesImportStatus.Duplicate];
+
+    public static bool NeedsAttention(this SalesImportStatus status) => NeedingAttention.Contains(status);
+}
+
 /// <summary>One sales file received from a store, and what happened to it.</summary>
 public class SalesImport
 {
